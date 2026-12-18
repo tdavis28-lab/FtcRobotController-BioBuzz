@@ -6,9 +6,11 @@ import com.pedropathing.follower.Follower;
 import com.pedropathing.math.Pose;
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
 import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
+import com.qualcomm.robotcore.hardware.CRServo;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.hardware.DigitalChannel;
 import com.qualcomm.robotcore.util.ElapsedTime;
 import com.qualcomm.robotcore.util.Range;
 
@@ -27,13 +29,17 @@ public class PedroPathingTeleOpTest extends OpMode {
 //    private DcMotorEx transfer;
     private DcMotorEx intake;
     private DcMotorEx launcher;
-//    private final ElapsedTime runtime = new ElapsedTime();
-//
-//    private DcMotorEx backLeftMotor;
-//    private DcMotorEx backRightMotor;
-//    private DcMotorEx frontLeftMotor;
-//    private DcMotorEx frontRightMotor;
+    private final ElapsedTime runtime = new ElapsedTime();
 
+    private DcMotorEx backLeftMotor;
+    private DcMotorEx backRightMotor;
+    private DcMotorEx frontLeftMotor;
+    private DcMotorEx frontRightMotor;
+
+    private CRServo lDepollenator;
+    private CRServo rDepollenator;
+
+    private DigitalChannel magLimit;
 
     @Override
     public void init() {
@@ -45,10 +51,15 @@ public class PedroPathingTeleOpTest extends OpMode {
         intake = hardwareMap.get(DcMotorEx.class, "intake");
         launcher = hardwareMap.get(DcMotorEx.class, "launcher");
 
+        lDepollenator = hardwareMap.get(CRServo.class, "lDepollenator");
+        rDepollenator = hardwareMap.get(CRServo.class, "rDepollenator");
+
+        magLimit = hardwareMap.get(DigitalChannel.class, "magLimit");
+
         turretX.setDirection(DcMotorSimple.Direction.FORWARD);
 //        transfer.setDirection(DcMotorSimple.Direction.FORWARD);
-        intake.setDirection(DcMotorSimple.Direction.FORWARD);
-        launcher.setDirection(DcMotorSimple.Direction.FORWARD);
+        intake.setDirection(DcMotorSimple.Direction.REVERSE);
+        launcher.setDirection(DcMotorSimple.Direction.REVERSE);
 
         follower.update();
         DcMotorEx[] turret = new DcMotorEx[]{turretX, intake, launcher};
@@ -65,7 +76,10 @@ public class PedroPathingTeleOpTest extends OpMode {
 //        runtime.reset();
 //    }
 double launcherPower = 1.0;
+boolean toggleUp = false;
+boolean toggleDown = false;
 int a = 0;
+int b = 0;
     @Override
     public void loop() {
         if (a==0){
@@ -91,7 +105,7 @@ int a = 0;
             follower.update();
             telemetry.addData("heading", follower.pose().heading());
             if (gamepad1.x){
-                follower.setPose(startPose);// this is temporary i nead to change this later.
+                follower.setPose(startPose);//todo this is temporary i nead to change this later. because it causees it to move in a random direction
             }
             if (gamepad1.b){
                 a --;
@@ -131,5 +145,29 @@ int a = 0;
         }
         telemetry.addData("launcher power:", launcherPower);
         telemetry.update();
+        toggleUp= !gamepad1.dpad_up;
+        toggleDown= !gamepad1.dpad_down;
+        if (b==0){
+            lDepollenator.setPower(0);
+            rDepollenator.setPower(0);
+            b++;
+        }
+        if (toggleUp){
+            lDepollenator.setPower(1.0);
+            rDepollenator.setPower(-1.0);
+        }else if(toggleDown){
+            lDepollenator.setPower(-1.0);
+            rDepollenator.setPower(1.0);
+        }else{
+            lDepollenator.setPower(0);
+            rDepollenator.setPower(0);
+        }
+        if (!magLimit.getState() && lDepollenator.getPower()>0){
+            lDepollenator.setPower(0);
+            rDepollenator.setPower(0);
+            toggleUp = false;
+            toggleDown = false;
+        }
+        telemetry.addData("toggle up: ",toggleUp);
     }
 }
